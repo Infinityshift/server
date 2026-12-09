@@ -945,28 +945,14 @@ void LoadFromCharSpellsSQL(CCharEntity* PChar)
     // disable all spells
     PChar->m_SpellList.reset();
 
-    std::vector<std::string_view> enabledExpansions;
-    for (const auto& expansion : { "ROTZ", "COP", "TOAU", "WOTG", "ACP", "AMK", "ASA", "ABYSSEA", "SOA", "ROV", "TVR", "VOIDWATCH" })
-    {
-        if (luautils::IsContentEnabled(expansion))
-        {
-            enabledExpansions.emplace_back(expansion);
-        }
-    }
-
-    const auto rset = db::preparedStmt("SELECT char_spells.spellid "
-                                       "FROM char_spells "
-                                       "JOIN spell_list "
-                                       "ON spell_list.spellid = char_spells.spellid "
-                                       "WHERE charid = ? AND (spell_list.content_tag IS NULL OR FIND_IN_SET(spell_list.content_tag, ?))",
-                                       PChar->id,
-                                       fmt::format("{}", fmt::join(enabledExpansions, ",")));
+    const auto rset = db::preparedStmt("SELECT spellid FROM char_spells WHERE charid = ?", PChar->id);
     if (rset && rset->rowsCount())
     {
         while (rset->next())
         {
-            uint16 spellId = rset->get<uint16>("spellid");
-            if (spell::GetSpell(static_cast<SpellID>(spellId)) != nullptr)
+            const auto spellId = rset->get<uint16>("spellid");
+            auto*      PSpell  = spell::GetSpell(static_cast<xi::Spell>(spellId));
+            if (PSpell != nullptr && luautils::IsContentEnabled(PSpell->getContent()))
             {
                 PChar->m_SpellList.set(spellId);
             }
@@ -2238,7 +2224,7 @@ auto EquipArmor(CCharEntity* PChar, uint8 slotID, uint8 equipSlotID, xi::Contain
                             CItemWeapon* PNewItemWeapon = dynamic_cast<CItemWeapon*>(PItem);
                             bool         isWeapon       = PItem->isType(ITEM_WEAPON);
 
-                            if (isWeapon && (!charutils::hasTrait(PChar, TRAIT_DUAL_WIELD) || (PNewItemWeapon && PNewItemWeapon->getSkillType() == xi::SkillType::None)))
+                            if (isWeapon && (!charutils::hasTrait(PChar, xi::Trait::DualWield) || (PNewItemWeapon && PNewItemWeapon->getSkillType() == xi::SkillType::None)))
                             {
                                 return false;
                             }
@@ -3060,7 +3046,7 @@ void EquipItem(CCharEntity* PChar, uint8 slotID, uint8 equipSlotID, xi::Containe
         if (PItemWeapon && PItemWeapon->getSkillType() != xi::SkillType::None)
         {
             // Don't attempt to equip item in equip menu if you don't have dual wield trait (client sees BLU, THF, DNC, NIN, /DNC or /NIN etc as able to equip sub weapons even if sub is too low or no trait on BLU)
-            if (!PChar->hasTrait(TRAIT_DUAL_WIELD))
+            if (!PChar->hasTrait(xi::Trait::DualWield))
             {
                 PChar->pushPacket<GP_SERV_COMMAND_BATTLE_MESSAGE>(PChar, PChar, PItemWeapon->getID(), 0, xi::MsgBasic::NeedDualWield);
                 return;
@@ -3218,7 +3204,7 @@ void CheckValidEquipment(CCharEntity* PChar, bool isDelevel /* = false */)
         if (slotID == SLOT_SUB && !PItem->IsShield())
         {
             // Unequip if no main weapon or a non-grip subslot without DW
-            if (!PChar->getEquip(SLOT_MAIN) || (!charutils::hasTrait(PChar, TRAIT_DUAL_WIELD) && !(static_cast<CItemWeapon*>(PItem)->getSkillType() == xi::SkillType::None)))
+            if (!PChar->getEquip(SLOT_MAIN) || (!charutils::hasTrait(PChar, xi::Trait::DualWield) && !(static_cast<CItemWeapon*>(PItem)->getSkillType() == xi::SkillType::None)))
             {
                 UnequipItem(PChar, SLOT_SUB, Recalculate::Yes, isDelevel);
                 continue;
@@ -3387,10 +3373,10 @@ void BuildingCharPetAbilityTable(CCharEntity* PChar, CPetEntity* PPet, uint32 Pe
     }
     if (PPet->getPetType() == PET_TYPE::JUG_PET && !hasAbility(PChar, ABILITY_SIC) && PChar->GetMLevel() >= 25)
     {
-        auto skillList{ battleutils::GetMobSkillList(PPet->m_MobSkillList) };
-        for (auto&& abilityid : skillList)
+        // jug pet lists hold the job ability ids of the pet's Ready moves
+        for (const auto abilityid : battleutils::GetMobSkillList(PPet->m_MobSkillList))
         {
-            addPetAbility(PChar, abilityid - ABILITY_HEALING_RUBY);
+            addPetAbility(PChar, std::to_underlying(abilityid) - ABILITY_HEALING_RUBY);
         }
     }
 
@@ -4105,14 +4091,14 @@ void delKeyItem(CCharEntity* PChar, xi::KeyItem keyItemId)
  *                                                                       *
  ************************************************************************/
 
-auto hasSpell(CCharEntity* PChar, uint16 SpellID) -> int32
+auto hasSpell(CCharEntity* PChar, uint16 spellId) -> int32
 {
-    return PChar->m_SpellList[SpellID];
+    return PChar->m_SpellList[spellId];
 }
 
 auto addSpell(CCharEntity* PChar, uint16 spellID) -> int32
 {
-    auto* PSpell = spell::GetSpell(static_cast<SpellID>(spellID));
+    auto* PSpell = spell::GetSpell(static_cast<xi::Spell>(spellID));
     if (PSpell && !hasSpell(PChar, spellID))
     {
         PChar->m_SpellList[spellID] = true;
@@ -4123,7 +4109,7 @@ auto addSpell(CCharEntity* PChar, uint16 spellID) -> int32
 
 auto delSpell(CCharEntity* PChar, uint16 spellID) -> int32
 {
-    auto* PSpell = spell::GetSpell(static_cast<SpellID>(spellID));
+    auto* PSpell = spell::GetSpell(static_cast<xi::Spell>(spellID));
     if (PSpell && hasSpell(PChar, spellID))
     {
         PChar->m_SpellList[spellID] = false;
@@ -4301,19 +4287,19 @@ auto canUseWeaponSkill(CCharEntity* PChar, uint16 wsid) -> bool
  *                                                                       *
  ************************************************************************/
 
-auto hasTrait(CCharEntity* PChar, uint16 TraitID) -> int32
+auto hasTrait(CCharEntity* PChar, const xi::Trait trait) -> int32
 {
-    return hasBit(TraitID, PChar->m_TraitList, sizeof(PChar->m_TraitList));
+    return hasBit(std::to_underlying(trait), PChar->m_TraitList, sizeof(PChar->m_TraitList));
 }
 
-auto addTrait(CCharEntity* PChar, uint16 TraitID) -> int32
+auto addTrait(CCharEntity* PChar, const xi::Trait trait) -> int32
 {
-    return addBit(TraitID, PChar->m_TraitList, sizeof(PChar->m_TraitList));
+    return addBit(std::to_underlying(trait), PChar->m_TraitList, sizeof(PChar->m_TraitList));
 }
 
-auto delTrait(CCharEntity* PChar, uint16 TraitID) -> int32
+auto delTrait(CCharEntity* PChar, const xi::Trait trait) -> int32
 {
-    return delBit(TraitID, PChar->m_TraitList, sizeof(PChar->m_TraitList));
+    return delBit(std::to_underlying(trait), PChar->m_TraitList, sizeof(PChar->m_TraitList));
 }
 
 /************************************************************************
@@ -6446,7 +6432,7 @@ void RemoveInvisible(const CCharEntity* PChar)
 
 void RemoveStratagems(CCharEntity* PChar, CSpell* PSpell)
 {
-    if (PSpell->getSpellGroup() == SPELLGROUP_WHITE)
+    if (PSpell->getSpellGroup() == xi::SpellGroup::White)
     {
         // rapture to be deleted in applicable scripts
         PChar->StatusEffectContainer->DelStatusEffect(xi::StatusEffect::Penury);
@@ -6454,7 +6440,7 @@ void RemoveStratagems(CCharEntity* PChar, CSpell* PSpell)
         PChar->StatusEffectContainer->DelStatusEffect(xi::StatusEffect::Enlightenment);
         PChar->StatusEffectContainer->DelStatusEffect(xi::StatusEffect::Altruism);
         PChar->StatusEffectContainer->DelStatusEffect(xi::StatusEffect::Tranquility);
-        if (PSpell->getAOE() == SPELLAOE_RADIAL_ACCE)
+        if (PSpell->getAOE() == xi::SpellAoe::RadialAcce)
         {
             PChar->StatusEffectContainer->DelStatusEffect(xi::StatusEffect::Accession);
         }
@@ -6463,7 +6449,7 @@ void RemoveStratagems(CCharEntity* PChar, CSpell* PSpell)
             PChar->StatusEffectContainer->DelStatusEffect(xi::StatusEffect::Perpetuance);
         }
     }
-    else if (PSpell->getSpellGroup() == SPELLGROUP_BLACK)
+    else if (PSpell->getSpellGroup() == xi::SpellGroup::Black)
     {
         // ebullience to be deleted in applicable scripts
         PChar->StatusEffectContainer->DelStatusEffect(xi::StatusEffect::Parsimony);
@@ -6471,7 +6457,7 @@ void RemoveStratagems(CCharEntity* PChar, CSpell* PSpell)
         PChar->StatusEffectContainer->DelStatusEffect(xi::StatusEffect::Enlightenment);
         PChar->StatusEffectContainer->DelStatusEffect(xi::StatusEffect::Focalization);
         PChar->StatusEffectContainer->DelStatusEffect(xi::StatusEffect::Equanimity);
-        if (PSpell->getAOE() == SPELLAOE_RADIAL_MANI)
+        if (PSpell->getAOE() == xi::SpellAoe::RadialMani)
         {
             PChar->StatusEffectContainer->DelStatusEffect(xi::StatusEffect::Manifestation);
         }

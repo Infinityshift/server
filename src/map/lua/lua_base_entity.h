@@ -23,17 +23,20 @@
 
 #include "common/cbasetypes.h"
 #include "data/enums/behavior.h"
+#include "data/enums/element.h"
 #include "data/enums/emote.h"
 #include "data/enums/emote_mode.h"
 #include "data/enums/entity_flags.h"
 #include "data/enums/fame_area.h"
 #include "data/enums/mob_mod.h"
+#include "data/enums/mob_skill.h"
 #include "data/enums/mob_type.h"
 #include "data/enums/music_slot.h"
 #include "data/enums/quest_log.h"
 #include "data/enums/roam_flag.h"
 #include "data/enums/terrain_type.h"
 #include "data/enums/title.h"
+#include "data/enums/trait.h"
 #include "data/enums/zone_misc.h"
 #include "enums/mission_log.h"
 #include "lua_trade_container.h"
@@ -906,7 +909,7 @@ public:
 
     void instantiateMob(uint32 groupID);
 
-    auto hasTrait(uint16 traitID) -> bool;
+    auto hasTrait(xi::Trait trait) -> bool;
     auto hasImmunity(xi::Immunity immunityID) -> bool; // Check if the mob has immunity for a type of spell (immunity list in mobentity.h)
     void addImmunity(xi::Immunity immunityID);
     void delImmunity(xi::Immunity immunityID);
@@ -942,8 +945,8 @@ public:
     void setfTPModifierOverride(uint16 skillId, float ftp1, float ftp2, float ftp3);
 
     auto getBattleTime() -> uint32;
-    auto getCrystalElement() const -> ELEMENT;
-    void setCrystalElement(ELEMENT crystalElement);
+    auto getCrystalElement() const -> xi::Element;
+    void setCrystalElement(xi::Element crystalElement);
 
     auto getBehavior() -> xi::Behavior;
     void setBehavior(xi::Behavior behavior);
@@ -963,7 +966,7 @@ public:
     void useJobAbility(uint16 skillID, const sol::object& pet);          // forces a job ability use (players/pets only)
     void useMobAbility(sol::variadic_args va);                           // forces a mob to use a mobability (parameter = skill ID)
     void usePetAbility(uint16 skillId, const sol::object& target) const; // forces a pet to use a pet ability
-    auto getAbilityDistance(uint16 skillID) -> float;                    // Returns the specified distance for mob skill
+    auto getAbilityDistance(xi::MobSkill skillID) -> float;              // Returns the specified distance for mob skill
     auto hasTPMoves() -> bool;
     void drawIn(const sol::variadic_args& va) const; // Forces a mob to draw-in the specified target, or its current target with no args
 

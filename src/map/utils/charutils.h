@@ -167,9 +167,9 @@ void unseenKeyItem(CCharEntity* PChar, xi::KeyItem keyItemId);            // att
 void addKeyItem(CCharEntity* PChar, xi::KeyItem keyItemId);               // add a key item
 void delKeyItem(CCharEntity* PChar, xi::KeyItem keyItemId);               // delete a key item
 
-auto hasSpell(CCharEntity* PChar, uint16 SpellID) -> int32; // checking for the presence of a spell
-auto addSpell(CCharEntity* PChar, uint16 SpellID) -> int32; // add a spell
-auto delSpell(CCharEntity* PChar, uint16 SpellID) -> int32; // delete a spell
+auto hasSpell(CCharEntity* PChar, uint16 spellId) -> int32; // checking for the presence of a spell
+auto addSpell(CCharEntity* PChar, uint16 spellId) -> int32; // add a spell
+auto delSpell(CCharEntity* PChar, uint16 spellId) -> int32; // delete a spell
 
 auto hasLearnedAbility(CCharEntity* PChar, uint16 AbilityID) -> int32; // checking for the presence of a learned ability
 auto addLearnedAbility(CCharEntity* PChar, uint16 AbilityID) -> int32; // add a learned ability
@@ -192,9 +192,9 @@ auto hasPetAbility(CCharEntity* PChar, uint16 AbilityID) -> int32; // same as Ab
 auto addPetAbility(CCharEntity* PChar, uint16 AbilityID) -> int32;
 auto delPetAbility(CCharEntity* PChar, uint16 AbilityID) -> int32;
 
-auto hasTrait(CCharEntity* PChar, uint16 TraitID) -> int32; // check if pchar has trait by traitid and jobid
-auto addTrait(CCharEntity* PChar, uint16 TraitID) -> int32; // add trait by traitid and jobid
-auto delTrait(CCharEntity* PChar, uint16 TraitID) -> int32; // delete trait by traitid and jobid
+auto hasTrait(CCharEntity* PChar, xi::Trait trait) -> int32;
+auto addTrait(CCharEntity* PChar, xi::Trait trait) -> int32;
+auto delTrait(CCharEntity* PChar, xi::Trait trait) -> int32;
 
 auto addWeaponSkill(CCharEntity* PChar, uint16 WeaponSkillID) -> int32; // declaration of function to add weapon skill
 auto hasWeaponSkill(CCharEntity* PChar, uint16 WeaponSkillID) -> int32; // declaration of function to check for weapon skill
